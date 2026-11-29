@@ -6,6 +6,7 @@ const token = ref(sessionStorage.getItem('uts_token') || '')
 const userName = ref(sessionStorage.getItem('uts_user') || '')
 const credentials = ref({ email: '', password: '' })
 const films = ref([])
+const watchlist = ref([])
 const loading = ref(false)
 const saving = ref(false)
 const error = ref('')
@@ -46,6 +47,10 @@ const stats = computed(() => {
   }
 })
 
+function isInWatchlist(filmId) {
+  return watchlist.value.some((item) => item.film_id === filmId)
+}
+
 function starsOf(rating) {
   if (rating == null) return ''
   return '★'.repeat(Math.floor(rating)) + (rating % 1 ? '½' : '')
@@ -73,7 +78,8 @@ function starFill(star) {
 function getError(err) {
   if (err.response?.status === 422) {
     const validation = err.response.data?.errors || {}
-    return Object.values(validation).flat().join(' ')
+    const fieldErrors = Object.values(validation).flat().join(' ')
+    return fieldErrors || err.response.data?.message || 'Validasi atau aturan bisnis ditolak.'
   }
   return err.response?.data?.message || 'Permintaan gagal. Periksa koneksi ke server.'
 }
@@ -91,6 +97,7 @@ function clearSession() {
   token.value = ''
   userName.value = ''
   films.value = []
+  watchlist.value = []
 }
 async function login() {
   loading.value = true
@@ -103,7 +110,7 @@ async function login() {
     token.value = data.token
     userName.value = data.user.name
     credentials.value.password = ''
-    await loadFilms()
+    await Promise.all([loadFilms(), loadWatchlist()])
   } catch (err) {
     error.value = getError(err)
   } finally {
@@ -129,6 +136,26 @@ async function loadFilms() {
     if (!handleUnauthorized(err)) error.value = getError(err)
   } finally {
     loading.value = false
+  }
+}
+async function loadWatchlist() {
+  try {
+    const { data } = await api.get('/watchlist')
+    watchlist.value = data.data || []
+  } catch (err) {
+    if (!handleUnauthorized(err)) error.value = getError(err)
+  }
+}
+async function addToWatchlist(film) {
+  error.value = ''
+  notice.value = ''
+  try {
+    const { data } = await api.post('/watchlist', { film_id: film.id })
+    notice.value = data.message || `"${film.judul}" ditambahkan ke Watchlist Prioritas.`
+    await loadWatchlist()
+  } catch (err) {
+    if (!handleUnauthorized(err)) error.value = getError(err)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
   }
 }
 function startEdit(film) {
@@ -165,7 +192,7 @@ async function saveFilm() {
       notice.value = 'Film berhasil dicatat ke diary.'
     }
     cancelEdit()
-    await loadFilms()
+    await Promise.all([loadFilms(), loadWatchlist()])
   } catch (err) {
     if (!handleUnauthorized(err)) error.value = getError(err)
   } finally {
@@ -189,12 +216,17 @@ async function removeFilm(film) {
     await api.delete(`/films/${film.id}`)
     notice.value = 'Film berhasil dihapus.'
     if (editingId.value === film.id) cancelEdit()
-    await loadFilms()
+    await Promise.all([loadFilms(), loadWatchlist()])
   } catch (err) {
     if (!handleUnauthorized(err)) error.value = getError(err)
   }
 }
-onMounted(() => { if (token.value) loadFilms() })
+onMounted(() => {
+  if (token.value) {
+    loadFilms()
+    loadWatchlist()
+  }
+})
 </script>
 
 <template>
@@ -233,9 +265,23 @@ onMounted(() => { if (token.value) loadFilms() })
         <div class="stat"><span>Ditonton {{ thisYear }}</span><strong>{{ stats.thisYear }}</strong></div>
         <div class="stat"><span>Rata-rata rating</span><strong>{{ stats.average }}<small v-if="stats.average !== '–'"> ★</small></strong></div>
         <div class="stat"><span>Favorit</span><strong>{{ stats.favorites }}<small> ♥</small></strong></div>
+        <div class="stat"><span>Watchlist Prioritas</span><strong>{{ watchlist.length }}/3</strong></div>
       </div>
       <p v-if="error" role="alert" class="alert">{{ error }}</p>
       <p v-if="notice" role="status" class="success">{{ notice }}</p>
+
+      <section class="panel" style="margin-bottom: 1.25rem;">
+        <div class="sectionTitle listTitle">
+          <div><span class="eyebrow">PRIORITAS</span><h2>Watchlist Aktif ({{ watchlist.length }} dari 3 slot)</h2></div>
+          <button class="secondary" @click="loadWatchlist">↻ Segarkan</button>
+        </div>
+        <p v-if="watchlist.length === 0" class="muted" style="margin: 0.25rem 0 0;">Belum ada film di Watchlist Prioritas. Klik tombol <strong>+ Watchlist</strong> pada kartu film di bawah (maksimal 3 film aktif & sudah rilis).</p>
+        <div v-else style="display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 0.75rem;">
+          <span v-for="item in watchlist" :key="item.id" class="pill" style="display: inline-flex; align-items: center; gap: 0.4rem;">
+            ★ <strong>{{ item.film?.judul || `Film #${item.film_id}` }}</strong> ({{ item.film?.tahun_rilis || '-' }})
+          </span>
+        </div>
+      </section>
 
       <div class="contentGrid">
         <section class="panel formPanel">
@@ -299,7 +345,13 @@ onMounted(() => { if (token.value) loadFilms() })
                 </div>
                 <p v-if="film.ulasan" class="review">“{{ film.ulasan }}”</p>
               </div>
-              <div class="itemActions"><button @click="startEdit(film)" class="editButton">Ubah</button><button @click="removeFilm(film)" class="deleteButton">Hapus</button></div>
+              <div class="itemActions">
+                <button @click="addToWatchlist(film)" class="editButton">
+                  {{ isInWatchlist(film.id) ? '✓ Watchlist' : '+ Watchlist' }}
+                </button>
+                <button @click="startEdit(film)" class="editButton">Ubah</button>
+                <button @click="removeFilm(film)" class="deleteButton">Hapus</button>
+              </div>
             </article>
           </div>
         </section>

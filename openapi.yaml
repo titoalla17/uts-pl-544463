@@ -1,0 +1,69 @@
+openapi: 3.0.3
+info:
+  title: FilmKu UTS - Priority Watchlist API
+  version: 1.0.0
+  description: Kontrak API untuk fitur Daftar Tonton Prioritas (maksimal 3 film aktif).
+paths:
+  /api/watchlist:
+    get:
+      summary: Ambil daftar watchlist milik pengguna yang sedang login
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Daftar watchlist berhasil diambil
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: integer
+                        film_id:
+                          type: integer
+                        status:
+                          type: string
+                          example: active
+        '401':
+          description: Token autentikasi tidak valid atau tidak disertakan
+    post:
+      summary: Tambahkan film ke daftar watchlist prioritas
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - film_id
+              properties:
+                film_id:
+                  type: integer
+                  example: 1
+      responses:
+        '201':
+          description: Film berhasil ditambahkan ke watchlist prioritas
+        '401':
+          description: Tidak terautentikasi (Unauthorized)
+        '422':
+          description: Validasi atau aturan bisnis gagal (kuota 3 film aktif penuh, film belum rilis, atau duplikat)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Maksimal 3 film aktif dalam Watchlist Prioritas sudah tercapai.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
