@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\FilmController;
+use App\Http\Controllers\Api\WatchlistController;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Cache;
@@ -88,4 +89,9 @@ EOT;
 
     return response($metrics . "\n", 200)
         ->header('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+});
+
+Route::middleware('auth:sanctum')->group(function () {
+    Route::get('/watchlist', [WatchlistController::class, 'index']);
+    Route::post('/watchlist', [WatchlistController::class, 'store']);
 });

@@ -7,62 +7,68 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
-class FilmApiTest extends TestCase
+class WatchlistTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_crud_film_dengan_token(): void
+    public function test_fourth_active_watchlist_request_is_rejected_with_422(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $payload = [
-            'judul' => 'Parasite', 'sutradara' => 'Bong Joon-ho', 'tahun_rilis' => 2019,
-            'genre' => 'Thriller', 'rating' => 4.5, 'tanggal_ditonton' => '2026-10-22',
-            'ulasan' => 'Tangga tidak pernah semenakutkan ini.', 'favorit' => true,
-        ];
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
 
-        $created = $this->postJson('/api/films', $payload)->assertCreated()
-            ->assertJsonPath('data.judul', 'Parasite')
-            ->assertJsonPath('data.rating', 4.5)
-            ->assertJsonPath('data.favorit', true);
-        $id = $created->json('data.id');
+        $films = [];
+        for ($i = 1; $i <= 4; $i++) {
+            $films[] = $user->films()->create([
+                'judul' => "Film Uji {$i}",
+                'sutradara' => 'Sutradara Uji',
+                'tahun_rilis' => 2024,
+                'genre' => 'Drama',
+            ]);
+        }
 
-        $this->getJson('/api/films')->assertOk()->assertJsonCount(1, 'data');
-        $this->getJson("/api/films/$id")->assertOk()->assertJsonPath('data.sutradara', 'Bong Joon-ho');
-        $this->putJson("/api/films/$id", [...$payload, 'rating' => 3.5, 'favorit' => false])
-            ->assertOk()->assertJsonPath('data.rating', 3.5)->assertJsonPath('data.favorit', false);
-        $this->deleteJson("/api/films/$id")->assertOk();
-        $this->assertDatabaseMissing('films', ['id' => $id]);
+        // 3 permintaan pertama harus sukses (201)
+        for ($i = 0; $i < 3; $i++) {
+            $this->postJson('/api/watchlist', ['film_id' => $films[$i]->id])
+                ->assertCreated();
+        }
+
+        // Permintaan ke-4 harus ditolak dengan 422
+        $this->postJson('/api/watchlist', ['film_id' => $films[3]->id])
+            ->assertUnprocessable();
     }
 
-    public function test_film_tanpa_rating_dan_ulasan_tetap_valid(): void
+    public function test_unreleased_future_film_cannot_be_added_to_watchlist(): void
     {
-        Sanctum::actingAs(User::factory()->create());
-        $this->postJson('/api/films', [
-            'judul' => 'Dune: Part Two', 'sutradara' => 'Denis Villeneuve',
-            'tahun_rilis' => 2024, 'genre' => 'Sci-Fi',
-        ])->assertCreated()->assertJsonPath('data.rating', null)->assertJsonPath('data.favorit', false);
-    }
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
 
-    public function test_validasi_gagal_menghasilkan_422(): void
-    {
-        Sanctum::actingAs(User::factory()->create());
-        $this->postJson('/api/films', [
-            'judul' => '', 'sutradara' => '', 'tahun_rilis' => 1700, 'genre' => '', 'rating' => 4.3,
-        ])->assertUnprocessable()
-            ->assertJsonValidationErrors(['judul', 'sutradara', 'tahun_rilis', 'genre', 'rating']);
-    }
-
-    public function test_film_milik_pengguna_lain_tidak_bisa_dilihat(): void
-    {
-        $owner = User::factory()->create();
-        $other = User::factory()->create();
-        $film = $owner->films()->create([
-            'judul' => 'Spirited Away', 'sutradara' => 'Hayao Miyazaki',
-            'tahun_rilis' => 2001, 'genre' => 'Animasi',
+        $futureFilm = $user->films()->create([
+            'judul' => 'Film Masa Depan',
+            'sutradara' => 'Sutradara Uji',
+            'tahun_rilis' => (int) date('Y') + 2,
+            'genre' => 'Sci-Fi',
         ]);
-        Sanctum::actingAs($other);
-        $this->getJson("/api/films/$film->id")->assertNotFound();
-        $this->deleteJson("/api/films/$film->id")->assertNotFound();
-        $this->assertDatabaseHas('films', ['id' => $film->id]);
+
+        $this->postJson('/api/watchlist', ['film_id' => $futureFilm->id])
+            ->assertUnprocessable();
+    }
+
+    public function test_duplicate_film_in_watchlist_is_rejected_with_422(): void
+    {
+        $user = User::factory()->create();
+        Sanctum::actingAs($user);
+
+        $film = $user->films()->create([
+            'judul' => 'Film Duplikat',
+            'sutradara' => 'Sutradara Uji',
+            'tahun_rilis' => 2023,
+            'genre' => 'Action',
+        ]);
+
+        $this->postJson('/api/watchlist', ['film_id' => $film->id])
+            ->assertCreated();
+
+        $this->postJson('/api/watchlist', ['film_id' => $film->id])
+            ->assertUnprocessable();
     }
 }
