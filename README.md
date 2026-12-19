@@ -38,7 +38,8 @@ Project ini dikembangkan untuk memenuhi tugas UTS mata kuliah **Pemrograman Lanj
 uts-pl-544463/
 ├── .github/
 │   └── workflows/
-│       └── ci.yml
+│       ├── ci.yml
+│       └── trivy.yml
 ├── backend/
 │   ├── app/
 │   ├── database/
@@ -55,7 +56,7 @@ uts-pl-544463/
 │   └── package-lock.json
 ├── postman/
 │   └── FilmKu.postman_collection.json
-├── .dockerignore
+├── monitoring/
 ├── .env.example
 ├── docker-compose.yml
 └── README.md
@@ -94,7 +95,7 @@ Copy-Item .env.example .env
 cp .env.example .env
 ```
 
-Sesuaikan nilai environment yang diperlukan, terutama `APP_KEY`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `DEMO_EMAIL`, dan `DEMO_PASSWORD`.
+Sesuaikan nilai environment yang diperlukan, terutama `APP_KEY`, `DB_PASSWORD`, `DB_ROOT_PASSWORD`, `DEMO_EMAIL`, `DEMO_PASSWORD`, dan `GRAFANA_ADMIN_PASSWORD`.
 
 Untuk membuat application key, jalankan:
 
@@ -133,7 +134,8 @@ Pastikan ketiga layanan berjalan dengan baik.
 | Layanan | Alamat |
 |---|---|
 | Frontend | http://localhost:8080 |
-| API login | `POST http://localhost:8000/api/login` |
+| Grafana (hanya dari laptop ini) | http://localhost:3000 |
+| API login | `POST http://localhost:8080/api/login` |
 
 Gunakan kredensial demo sesuai konfigurasi `DEMO_EMAIL` dan `DEMO_PASSWORD` di file `.env`.
 

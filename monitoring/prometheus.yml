@@ -21,4 +21,4 @@ scrape_configs:
   - job_name: 'film-uts-backend'
     metrics_path: '/api/metrics'
     static_configs:
-      - targets: ['backend:80']
+      - targets: ['backend:8080']

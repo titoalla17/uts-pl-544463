@@ -28,7 +28,8 @@ class WatchlistController extends Controller
         ]);
 
         $userId = $request->user()->id;
-        $film = Film::findOrFail($validated['film_id']);
+        // Hanya film milik sendiri; film pengguna lain dijawab 404 agar datanya tidak bocor.
+        $film = Film::where('user_id', $userId)->findOrFail($validated['film_id']);
 
         // Aturan bisnis 1: Tolak jika film belum rilis (tahun > tahun berjalan)
         if ((int) $film->tahun_rilis > (int) date('Y')) {

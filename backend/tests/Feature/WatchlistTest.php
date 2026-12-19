@@ -71,4 +71,21 @@ class WatchlistTest extends TestCase
         $this->postJson('/api/watchlist', ['film_id' => $film->id])
             ->assertUnprocessable();
     }
+
+    public function test_film_owned_by_another_user_cannot_be_added_to_watchlist(): void
+    {
+        $owner = User::factory()->create();
+        $film = $owner->films()->create([
+            'judul' => 'Film Milik Orang Lain',
+            'sutradara' => 'Sutradara Uji',
+            'tahun_rilis' => 2024,
+            'genre' => 'Drama',
+            'ulasan' => 'Ulasan pribadi',
+        ]);
+
+        Sanctum::actingAs(User::factory()->create());
+
+        $this->postJson('/api/watchlist', ['film_id' => $film->id])->assertNotFound();
+        $this->getJson('/api/watchlist')->assertOk()->assertJsonMissing(['ulasan' => 'Ulasan pribadi']);
+    }
 }

@@ -4,6 +4,12 @@
 **/.env
 **/.env.*
 !**/.env.example
+# Kunci dan kredensial
+*.pem
+*.key
+*.p12
+auth.json
+
 backend/vendor/
 backend/node_modules/
 backend/bootstrap/cache/*.php

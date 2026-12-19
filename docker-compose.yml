@@ -1,8 +1,10 @@
 name: film-uts
 services:
   db:
-    image: mysql:8.4
+    image: mysql:8.4.11@sha256:0f51e63e537a1f176423fa03ef559aabe6fa4372a53160a44bc7e75da7d15364
     restart: unless-stopped
+    # Tanpa ports: hanya backend yang boleh menghubungi database.
+    networks: [data]
     environment:
       MYSQL_DATABASE: ${DB_DATABASE:?Isi DB_DATABASE dalam .env}
       MYSQL_USER: ${DB_USERNAME:?Isi DB_USERNAME dalam .env}
@@ -26,7 +28,7 @@ services:
       APP_ENV: ${APP_ENV:-production}
       APP_DEBUG: ${APP_DEBUG:-false}
       APP_KEY: ${APP_KEY:?Isi APP_KEY dalam .env}
-      APP_URL: http://localhost:8000
+      APP_URL: http://localhost:8080
       LOG_CHANNEL: stderr
       DB_CONNECTION: mysql
       DB_HOST: db
@@ -40,14 +42,16 @@ services:
       DEMO_NAME: ${DEMO_NAME:-Admin UTS}
       DEMO_EMAIL: ${DEMO_EMAIL:?}
       DEMO_PASSWORD: ${DEMO_PASSWORD:?}
-      SERVER_NAME: :80
-    ports:
-      - '8000:80'
+    # Tanpa ports: API hanya dicapai lewat Nginx frontend (/api), sehingga
+    # batas percobaan login dan blokir /api/metrics tidak bisa dilewati.
+    networks: [edge, data, monitoring]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     depends_on:
       db:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:80/api/health"]
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/health"]
       interval: 15s
       timeout: 5s
       retries: 3
@@ -64,7 +68,11 @@ services:
       dockerfile: Dockerfile
     restart: unless-stopped
     ports:
-      - '8080:80'
+      # Dipertahankan: satu-satunya pintu masuk pengguna (halaman web + /api).
+      - '8080:8080'
+    networks: [edge]
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
     depends_on:
       - backend
 
@@ -78,8 +86,8 @@ services:
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
       - '--storage.tsdb.path=/prometheus'
-    ports:
-      - '9090:9090'
+    # Tanpa ports: Prometheus tidak punya login; datanya dibaca lewat Grafana.
+    networks: [monitoring]
     depends_on:
       - backend
       - cadvisor
@@ -89,12 +97,14 @@ services:
     image: grafana/grafana:11.3.1
     restart: unless-stopped
     environment:
-      - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-FilmKuAman2026!}
+      - GF_SECURITY_ADMIN_USER=${GRAFANA_ADMIN_USER:-admin}
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:?Isi GRAFANA_ADMIN_PASSWORD dalam .env}
     volumes:
       - grafana_data:/var/lib/grafana
     ports:
-      - '3000:3000'
+      # Dipertahankan, tetapi hanya untuk laptop ini (loopback), bukan jaringan WiFi.
+      - '127.0.0.1:3000:3000'
+    networks: [monitoring]
     depends_on:
       - prometheus
 
@@ -107,16 +117,22 @@ services:
       - /var/run:/var/run:ro
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
-    ports:
-      - '8081:8080'
+    # Tanpa ports: container ini privileged dan tidak punya login.
+    networks: [monitoring]
 
   node-exporter:
     image: prom/node-exporter:v1.8.2
     restart: unless-stopped
-    ports:
-      - '9100:9100'
+    # Tanpa ports: cukup dibaca Prometheus lewat jaringan internal.
+    networks: [monitoring]
 
 volumes:
   mysql_data:
   prometheus_data:
   grafana_data:
+
+networks:
+  edge:
+  monitoring:
+  data:
+    internal: true
