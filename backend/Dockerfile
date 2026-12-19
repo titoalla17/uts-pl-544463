@@ -3,7 +3,9 @@ FROM composer:2.11.4@sha256:d301f89c4b4af25be5c735b80cac42e3caaa06c638006b10fa81
 
 # ---- base: runtime PHP + ekstensi, dipakai tahap build maupun tahap akhir ----
 FROM dunglas/frankenphp:1.14.2-php8.4-alpine@sha256:29aa5c7bf7ec50428879719233e382ddacaaaa20fb68893e7350b265a7548987 AS base
-RUN install-php-extensions pdo_mysql mbstring xml zip opcache
+# Tambalan CVE busybox yang terbit setelah image dasar dibuat (temuan Trivy).
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client \
+    && install-php-extensions pdo_mysql mbstring xml zip opcache
 WORKDIR /app
 
 # ---- vendor: Composer hanya ada di sini, tidak ikut ke image akhir ----

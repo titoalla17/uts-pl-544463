@@ -10,6 +10,8 @@ RUN npm run build
 
 # Image akhir hanya berisi Nginx + hasil build; Node dan node_modules tidak ikut.
 FROM nginx:1.30.9-alpine-slim@sha256:2192246648c6f5e77d39051cc572201eca0eb006a4bad0347eeab4768415b682 AS runtime
+# Tambalan CVE busybox yang terbit setelah image dasar dibuat (temuan Trivy).
+RUN apk upgrade --no-cache busybox busybox-binsh ssl_client
 # Agar Nginx bisa berjalan tanpa root: PID dipindah ke /tmp dan folder cache
 # menjadi milik user nginx. grep membuat build gagal bila sed tidak mengenai sasaran.
 RUN sed -i -E -e 's|^pid[[:space:]].*|pid /tmp/nginx.pid;|' -e '/^user[[:space:]]/d' /etc/nginx/nginx.conf \
