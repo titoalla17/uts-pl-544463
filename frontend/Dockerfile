@@ -18,6 +18,7 @@ RUN sed -i -E -e 's|^pid[[:space:]].*|pid /tmp/nginx.pid;|' -e '/^user[[:space:]
     && grep -q '^pid /tmp/nginx.pid;' /etc/nginx/nginx.conf \
     && chown -R nginx:nginx /var/cache/nginx
 COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+COPY docker/security-headers.conf /etc/nginx/snippets/security-headers.conf
 # Aset statis sengaja tetap milik root: Nginx cukup membaca, tidak perlu menulis.
 COPY --from=build /app/dist /usr/share/nginx/html
 
